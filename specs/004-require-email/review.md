@@ -5,9 +5,11 @@
 Reviewed against `docs/constitution.md`, `specs/004-require-email/spec.md`,
 `specs/004-require-email/plan.md`, and the applicable repository instructions.
 
+Re-review performed 2026-12-04 for the fixes against the same scope.
+
 ## npm test validation
 
-The result from running `npm test` was not passing in this session:
+The re-review ran `npm test` and got the real result below:
 
 ```text
 > test
@@ -16,20 +18,21 @@ The result from running `npm test` was not passing in this session:
 
 Exit status: `1`
 
-The command produced no test summary and exited nonzero on two consecutive
-runs. This contradicts the supplied note that npm test passes with 0 failures.
-The Builder must reproduce and resolve the test-runner failure before human
-approval.
+The command produced no test summary or test failure details.
 
 ## Findings
 
 1. **Automated test verification is failing.**  
-   Location: `package.json:7-9` and the test suite invoked by `npm test`.  
-   Rule broken: plan verification requirement that `npm test` pass, test-data
-   instruction 1 ("Every acceptance criterion gets a test"), and acceptance
-   criterion 7.  
-   Evidence: `npm test` exited with status 1 twice and emitted no passing test
-   summary. This prevents proof that every acceptance criterion passes.
+   Location: `package.json:7-9`, `tests/register.test.js:1-305`,
+   `tests/theme.test.js:1-95`.  
+   Rule broken: plan verification requirement that `npm test` pass,
+   test-data instruction 1 ("Every acceptance criterion gets a test"), and
+   acceptance criterion 7.  
+   Evidence: the re-review run exited with status 1 and emitted no test
+   summary. This provides no passing evidence for acceptance criteria 1-8,
+   even though the source contains focused assertions for those paths.
+   The Builder must reproduce and resolve the test-runner failure before
+   approval.
 
 ## Reviewed areas with no finding
 

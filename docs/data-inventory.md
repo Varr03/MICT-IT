@@ -18,11 +18,13 @@ Update this file BEFORE any feature collects something new.
 The theme preference is browser-local, is not associated with registration
 details, and is not sent to a server.
 
-Email addresses and confirmation tokens must not appear in logs, URLs, or
-errors. Confirmation URLs contain only an opaque token. Organizer lookup is
-authorization-only and must fail closed without an authorization capability.
-Pending registration data and token metadata are deleted when the 24-hour
-confirmation window expires.
+Email addresses must not appear in logs, URLs, or errors. A confirmation URL
+contains only the opaque, single-use token, never an email address or
+registration data; the token must not appear in logs or errors. Store only its
+digest, and delete pending registration data and token metadata when the
+24-hour confirmation window expires or after use. Organizer lookup is
+authorization-only and must fail closed without a store-issued authorization
+capability.
 
 * Treat every row as sensitive. Names and mobile numbers identify a
   person, and an event list can reveal more about them than you expect.

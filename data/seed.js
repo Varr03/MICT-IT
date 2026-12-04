@@ -7,6 +7,19 @@ export const participants = [
 ];
 
 export const registrationFixtures = {
+  baseNow: Date.UTC(2026, 11, 1),
   malformedEmail: 'not-an-email',
+  malformedMobile: '12345',
+  emptyInput: '',
+  eventOptions: [
+    { text: 'Workshop A (Demo)', value: 'evt-1', capacity: 50 },
+    { text: 'Workshop B (Demo)', value: 'evt-2', capacity: 100 }
+  ],
   eventEndsAt: Date.UTC(2026, 11, 5)
+};
+
+export const organizerFixtures = {
+  authorizedIdentity: Object.freeze({ role: 'synthetic-organizer' }),
+  unauthorizedIdentity: Object.freeze({ role: 'synthetic-guest' }),
+  forgedCapability: Object.freeze({ authorized: true })
 };

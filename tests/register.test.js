@@ -2,11 +2,11 @@ import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { register, confirmRegistration } from '../src/register.js';
-import { store } from '../src/store.js';
-import { participants, registrationFixtures } from '../data/seed.js';
+import { createStore, store } from '../src/store.js';
+import { organizerFixtures, participants, registrationFixtures } from '../data/seed.js';
 
 const quiet = () => {};
-const BASE_NOW = Date.UTC(2026, 11, 1);
+const BASE_NOW = registrationFixtures.baseNow;
 const DAY = 24 * 60 * 60 * 1000;
 const RETENTION = 30 * DAY;
 
@@ -73,13 +73,13 @@ test('requires a valid email without echoing invalid data', async () => {
 test('preserves rejection behavior for missing names and invalid mobile numbers', async () => {
   let deliveryCalls = 0;
   const missingName = await register(
-    { ...participants[0], name: '' },
+    { ...participants[0], name: registrationFixtures.emptyInput },
     10,
     async () => { deliveryCalls++; },
     { log: quiet }
   );
   const invalidMobile = await register(
-    { ...participants[0], mobile: '12345' },
+    { ...participants[0], mobile: registrationFixtures.malformedMobile },
     10,
     async () => { deliveryCalls++; },
     { log: quiet }
@@ -116,9 +116,75 @@ test('valid confirmation counts toward capacity and lookup requires authorizatio
     store.lookupConfirmed(participants[0].email, () => Promise.resolve(true), BASE_NOW + 1).length,
     0
   );
-  const found = store.lookupConfirmed(participants[0].email, () => true, BASE_NOW + 1)[0];
-  assert.equal(found.email === participants[0].email, true);
-  assert.equal(found.mobile === participants[0].mobile, true);
+  assert.equal(store.lookupConfirmed(participants[0].email, () => true, BASE_NOW + 1).length, 0);
+  assert.equal(
+    store.lookupConfirmed(
+      participants[0].email,
+      organizerFixtures.forgedCapability,
+      BASE_NOW + 1
+    ).length,
+    0
+  );
+
+  const isolatedStore = createStore({
+    isAuthorizedOrganizer: identity => identity === organizerFixtures.authorizedIdentity
+  });
+  isolatedStore.addPending(
+    participants[0],
+    participants[0].event,
+    BASE_NOW,
+    registrationFixtures.eventEndsAt
+  );
+  assert.equal(isolatedStore.confirm(participants[0].event, BASE_NOW + 1, 10), true);
+  const capability = isolatedStore.createOrganizerCapability(organizerFixtures.authorizedIdentity);
+  assert.ok(capability);
+  assert.equal(
+    isolatedStore.lookupConfirmed(participants[0].email, capability, BASE_NOW + 1).length,
+    1
+  );
+  assert.equal(
+    isolatedStore.createOrganizerCapability(organizerFixtures.unauthorizedIdentity),
+    null
+  );
+});
+
+test('pending records are purged by their scheduled expiry callback', async () => {
+  const scheduled = [];
+  const cancelled = [];
+  const isolatedStore = createStore({
+    scheduleExpiration(callback, delay) {
+      scheduled.push({ callback, delay });
+      return scheduled.length;
+    },
+    cancelExpiration(timer) {
+      cancelled.push(timer);
+    }
+  });
+  const now = Date.now();
+  isolatedStore.addPending(
+    participants[0],
+    participants[0].event,
+    now,
+    registrationFixtures.eventEndsAt
+  );
+
+  assert.equal(isolatedStore.pendingCount(now), 1);
+  assert.equal(scheduled.length, 1);
+  assert.equal(scheduled[0].delay, DAY);
+  scheduled[0].callback();
+  assert.equal(isolatedStore.pendingCount(now), 0);
+  assert.deepEqual(cancelled, [1]);
+  assert.equal(isolatedStore.confirm(participants[0].event, now, 10), false);
+
+  isolatedStore.addPending(
+    participants[1],
+    participants[1].event,
+    now,
+    registrationFixtures.eventEndsAt
+  );
+  isolatedStore.clear();
+  assert.deepEqual(cancelled, [1, 2]);
+  assert.equal(isolatedStore.pendingCount(now), 0);
 });
 
 test('confirmation URLs carry only an opaque value and links are single-use', async () => {
@@ -181,18 +247,29 @@ test('requires an event end date instead of guessing the retention deadline', as
 });
 
 test('confirmed retention is 30 days after the event with no early deletion', async () => {
-  const { deliveries } = await submit(participants[0]);
-  const token = getOpaqueValue(deliveries[0]);
+  const isolatedStore = createStore({
+    isAuthorizedOrganizer: identity => identity === organizerFixtures.authorizedIdentity
+  });
   const confirmedAt = BASE_NOW + 1;
   const retainUntil = registrationFixtures.eventEndsAt + RETENTION;
-  await confirmRegistration(token, 10, { now: confirmedAt });
+  isolatedStore.addPending(
+    participants[0],
+    participants[0].event,
+    BASE_NOW,
+    registrationFixtures.eventEndsAt
+  );
+  assert.equal(isolatedStore.confirm(participants[0].event, confirmedAt, 10), true);
+  const capability = isolatedStore.createOrganizerCapability(organizerFixtures.authorizedIdentity);
 
-  const found = store.lookupConfirmed(participants[0].email, () => true, confirmedAt);
+  const found = isolatedStore.lookupConfirmed(participants[0].email, capability, confirmedAt);
   assert.equal(found[0].retentionUntil, retainUntil);
-  store.expire(retainUntil - 1);
-  assert.equal(store.lookupConfirmed(participants[0].email, () => true, retainUntil - 1).length, 1);
-  store.expire(retainUntil);
-  assert.equal(store.lookupConfirmed(participants[0].email, () => true, retainUntil).length, 0);
+  isolatedStore.expire(retainUntil - 1);
+  assert.equal(
+    isolatedStore.lookupConfirmed(participants[0].email, capability, retainUntil - 1).length,
+    1
+  );
+  isolatedStore.expire(retainUntil);
+  assert.equal(isolatedStore.lookupConfirmed(participants[0].email, capability, retainUntil).length, 0);
 });
 
 test('delivery failures remove pending data and logs contain no personal data or token', async () => {
@@ -234,8 +311,8 @@ test('confirmed registrations enforce exactly-full, one-over, and per-event capa
   await confirmRegistration(getOpaqueValue(eventOneSecond.deliveries[0]), 2, { now: BASE_NOW + 4 });
   await confirmRegistration(getOpaqueValue(eventTwo.deliveries[0]), 1, { now: BASE_NOW + 5 });
 
-  assert.equal(store.count('evt-1', BASE_NOW + 5), 2);
-  assert.equal(store.count('evt-2', BASE_NOW + 5), 1);
+  assert.equal(store.count(participants[0].event, BASE_NOW + 5), 2);
+  assert.equal(store.count(participants[2].event, BASE_NOW + 5), 1);
   const oneOver = await submit(
     { ...participants[1], name: participants[3].name },
     { capacity: 2, now: BASE_NOW + 6 }
@@ -262,7 +339,7 @@ test('registration logs use request IDs and never include participant data', asy
   const lines = [];
   const log = (...args) => lines.push(args.join(' '));
   await register(
-    { ...participants[0], mobile: '12345' },
+    { ...participants[0], mobile: registrationFixtures.malformedMobile },
     10,
     async () => {},
     { log }
@@ -306,14 +383,16 @@ test('theme switching preserves form submission, validation, messages, and seat 
       email: participants[0].email,
       event: participants[0].event
     },
-    event: {
-      options: [
-        { text: 'Workshop A (Demo)', value: 'evt-1' },
-        { text: 'Workshop B (Demo)', value: 'evt-2' }
-      ]
-    },
+    event: { options: registrationFixtures.eventOptions },
     addEventListener(type, handler) { formHandlers[type] = handler; },
-    reset() { this.values = { name: '', mobile: '', email: '', event: 'evt-1' }; }
+    reset() {
+      this.values = {
+        name: registrationFixtures.emptyInput,
+        mobile: registrationFixtures.emptyInput,
+        email: registrationFixtures.emptyInput,
+        event: participants[0].event
+      };
+    }
   };
   const message = { textContent: '' };
   const button = {
@@ -346,10 +425,9 @@ test('theme switching preserves form submission, validation, messages, and seat 
     }
   };
   globalThis.registrationEmailAdapter = async () => {};
-  globalThis.registrationEventEndDates = {
-    'evt-1': registrationFixtures.eventEndsAt,
-    'evt-2': registrationFixtures.eventEndsAt
-  };
+  globalThis.registrationEventEndDates = Object.fromEntries(
+    registrationFixtures.eventOptions.map(({ value }) => [value, registrationFixtures.eventEndsAt])
+  );
   globalThis.registrationLogger = quiet;
 
   try {
@@ -359,18 +437,22 @@ test('theme switching preserves form submission, validation, messages, and seat 
 
     await formHandlers.submit({ preventDefault() {} });
     assert.equal(message.textContent, 'Registration pending. Please check your inbox to confirm.');
-    assert.deepEqual(seatItems, [
-      'Workshop A (Demo): 0 of 50 seats taken',
-      'Workshop B (Demo): 0 of 100 seats taken'
-    ]);
+    assert.deepEqual(
+      seatItems,
+      registrationFixtures.eventOptions.map(
+        ({ text, capacity }) => `${text}: 0 of ${capacity} seats taken`
+      )
+    );
 
-    form.values = { ...participants[1], mobile: '12345' };
+    form.values = { ...participants[1], mobile: registrationFixtures.malformedMobile };
     await formHandlers.submit({ preventDefault() {} });
     assert.equal(message.textContent, 'Please check your name and mobile number.');
-    assert.deepEqual(seatItems, [
-      'Workshop A (Demo): 0 of 50 seats taken',
-      'Workshop B (Demo): 0 of 100 seats taken'
-    ]);
+    assert.deepEqual(
+      seatItems,
+      registrationFixtures.eventOptions.map(
+        ({ text, capacity }) => `${text}: 0 of ${capacity} seats taken`
+      )
+    );
   } finally {
     if (previous.window === undefined) delete globalThis.window;
     else globalThis.window = previous.window;

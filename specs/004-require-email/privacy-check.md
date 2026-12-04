@@ -1,76 +1,63 @@
-# 004 — Privacy and security check
+# 004 — Privacy and security re-check
 
 ## Scope and evidence
 
-Reviewed `docs/constitution.md`, `docs/data-inventory.md`, every file in
-`.github/instructions/`, the feature spec, plan, review, and the feature source,
-data, and test files.
+Re-checked `docs/constitution.md`, `docs/data-inventory.md`, the feature spec,
+plan and review, all files in `.github/instructions/`, and the feature source,
+seed data, and tests relevant to the four prior findings.
 
-The spec records Privacy Reviewer Michael Bacus's approval; the plan records
-Project Lead Jiaan Ortilliano's approval; and the review records Named Reviewer
-Karl Saberona's sign-off. Those approvals do not resolve the findings below.
+The four named findings are resolved in the reviewed files. The required
+`npm run scan` was run for this check; it exited with status 1 and emitted no
+diagnostic details. A source/test/data search found synthetic email and mobile
+fixtures only in `data/seed.js`, but that search does not replace the required
+passing scan. `npm test` and `npm run build` were not run in this re-check.
 
-`npm run scan` was attempted. It exited with status 1; the available command
-output contained no finding details. A source search found the synthetic email
-and mobile literals only in `data/seed.js`, but the scanner result remains
-unverified. The reported `npm test` and `npm run build` results were not
-re-run as part of this privacy check.
+## Prior findings
 
-## Findings
+1. **RESOLVED — Organizer authorization is no longer caller-forgeable.**
+   `src/store.js:7,11,108-115` binds capability issuance to the verifier
+   captured when the store is created, uses a private `Symbol` capability, and
+   makes the exported store default to denying authorization. Lookup rejects
+   callback arguments and arbitrary objects. `tests/register.test.js:104-146`
+   covers forged functions/objects, denied identities, and valid store-issued
+   capabilities.
 
-1. **BLOCK — Organizer lookup authorization can be forged by the caller.**
-   `src/store.js:76-82` accepts a caller-provided function and treats any
-   function returning `true` as authorization. Since this store is part of the
-   browser-loaded source, a caller can supply `() => true` and retrieve
-   confirmed registration records, including names, mobile numbers, and email
-   addresses. This does not enforce the spec's requirement that organizer
-   results remain restricted to authorized organizers and lookup fail closed
-   (`specs/004-require-email/spec.md:63`); it also conflicts with the
-   privacy-instructions rule to protect collected personal data.
+2. **RESOLVED — Pending records have scheduled expiry.**
+   `src/store.js:5,22-25,63-69` schedules removal at the 24-hour lifetime and
+   removes the pending record, including its token digest. Confirmation and
+   `clear()` cancel the scheduled timer. `tests/register.test.js:150-186`
+   invokes the scheduled callback and verifies pending data is gone.
 
-2. **BLOCK — Pending-record deletion is lazy, not guaranteed at expiry.**
-   `src/store.js:5-17,85` removes expired pending records only when a store
-   operation calls `expire`; no scheduled expiry operation is wired up. An idle
-   process can therefore retain pending registration data and token metadata
-   beyond the 24-hour limit. This conflicts with
-   `specs/004-require-email/spec.md:47` and the retention requirement in
-   `docs/data-inventory.md`.
+3. **RESOLVED — Inventory wording distinguishes the opaque URL credential.**
+   `docs/data-inventory.md:21-23` now says a confirmation URL contains only
+   the opaque, single-use token, never email or registration data, and separately
+   prohibits tokens in logs or errors. This is consistent with
+   `specs/004-require-email/spec.md:52`.
 
-3. **BLOCK — Inventory requirements conflict on confirmation URLs.**
-   `docs/data-inventory.md:21-22` says confirmation tokens must not appear in
-   URLs, then says confirmation URLs contain an opaque token. The
-   implementation puts the raw opaque bearer token in the URL at
-   `src/register.js:58`, as the spec permits at
-   `specs/004-require-email/spec.md:52`. Clarify the inventory's distinction
-   between a token and an opaque confirmation credential before treating this
-   handling as approved.
+4. **RESOLVED — Test fixtures come from `data/seed.js`.**
+   `data/seed.js:3-24` contains the synthetic participants and malformed mobile
+   and organizer fixtures. `tests/register.test.js:6,49-82,123` imports and uses
+   those fixtures; the tests no longer embed the invalid mobile literal.
 
-4. **BLOCK — Invalid mobile fixtures bypass the seed-only test-data rule.**
-   `tests/register.test.js:82,265,367` hard-codes `'12345'` instead of importing
-   an invalid synthetic fixture from `data/seed.js`. This conflicts with
-   `.github/instructions/test-data.instructions.md:4` and the plan's
-   seed-only test-fixture requirement.
+## Remaining blocker
 
-5. **BLOCK — Required scanner verification did not pass in this check.**
-   The attempted `npm run scan` exited nonzero without diagnostic details, so
-   this check cannot confirm the spec's zero-findings requirement
-   (`specs/004-require-email/spec.md`, acceptance criterion 7). The reported
-   local successful scan is noted but was not reproducible from this run.
+**BLOCK — Scanner result is not cleanly verifiable.** `npm run scan` exited
+nonzero without reporting findings or an error detail. Although the source
+search found no email-shaped or Philippine-mobile fixture literals outside
+`data/seed.js`, acceptance criterion 7 and the plan require a successful scan
+reporting zero findings. Resolve the scanner failure and record a passing run
+before approval.
 
-## Draft audit-log entry
+## Audit-log draft
 
-2026-12-04 — 004 Required email and registration verification
+2026-12-04 — 004 Required email and registration verification re-check
 
-- Agents used: Spec Writer, Planner, Builder, Reviewer, Privacy & Security
-  Checker
-- Commands: `npm run scan` attempted; this check observed exit status 1 with
-  no finding details. The reported `npm test` and `npm run build` results are
-  not independently verified here.
-- Personal data touched: adds email address and verification state; retains
-  confirmed registration data for 30 days after the event and pending data
-  only through the 24-hour confirmation window.
-- Approvals recorded: Michael Bacus (Privacy Reviewer), Jiaan Ortilliano
-  (Project Lead), Karl Saberona (Named Reviewer)
-- Merge decision: pending resolution of privacy-check findings.
+- Check: Four prior privacy findings were re-checked and resolved in the
+  reviewed implementation, inventory, and tests.
+- Command: `npm run scan` exited with status 1 without diagnostic details;
+  test and build commands were not run in this re-check.
+- Personal data: Existing synthetic fixtures remain in `data/seed.js`; no
+  source-search match was found outside that file.
+- Merge decision: Pending a successful, zero-finding privacy scan.
 
 BLOCK
