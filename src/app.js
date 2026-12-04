@@ -1,8 +1,17 @@
 // Connects the registration form to register() and shows seats taken per event.
 import { register } from './register.js';
 import { store } from './store.js';
+import { initializeTheme } from './theme.js';
 
 const CAPACITY = { 'evt-1': 50, 'evt-2': 100 };
+initializeTheme({
+  window,
+  document,
+  button: document.getElementById('theme-toggle'),
+  currentLabel: document.getElementById('theme-current'),
+  actionLabel: document.getElementById('theme-action'),
+  status: document.getElementById('theme-status')
+});
 const form = document.getElementById('register');
 const message = document.getElementById('message');
 const seats = document.getElementById('seats');
