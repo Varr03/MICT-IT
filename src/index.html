@@ -4,9 +4,18 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Registration App — Register</title>
+  <link rel="stylesheet" href="./theme.css">
 </head>
 <body>
   <h1>Register for an event</h1>
+  <section id="theme-control" aria-labelledby="theme-heading">
+    <h2 id="theme-heading">Appearance</h2>
+    <button id="theme-toggle" type="button" aria-label="Toggle color theme" aria-describedby="theme-current theme-action" aria-pressed="false">
+      <span id="theme-current">Current theme: light</span>
+      <span id="theme-action">Activate to use dark theme.</span>
+    </button>
+    <p id="theme-status" role="status" aria-live="polite"></p>
+  </section>
   <form id="register">
     <label>Full name <input name="name" required></label>
     <label>Mobile number <input name="mobile" required></label>
