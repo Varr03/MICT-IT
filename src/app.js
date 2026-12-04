@@ -16,6 +16,7 @@ const form = document.getElementById('register');
 const message = document.getElementById('message');
 const seats = document.getElementById('seats');
 
+// Delivery and event-end policies are injected by the host rather than guessed here.
 function showSeats() {
   seats.innerHTML = '';
   for (const option of form.event.options) {
@@ -25,10 +26,13 @@ function showSeats() {
   }
 }
 
-form.addEventListener('submit', event => {
+form.addEventListener('submit', async event => {
   event.preventDefault();
   const entry = Object.fromEntries(new FormData(form));
-  const result = register(entry, CAPACITY[entry.event]);
+  const result = await register(entry, CAPACITY[entry.event], globalThis.registrationEmailAdapter, {
+    eventEndsAt: globalThis.registrationEventEndDates?.[entry.event],
+    log: globalThis.registrationLogger ?? console.log
+  });
   message.textContent = result.message;
   if (result.ok) form.reset();
   showSeats();

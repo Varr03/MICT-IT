@@ -5,6 +5,13 @@
 Newest first. One entry per merged change. Drafted by the
 Privacy & Security Checker, confirmed by the person who merged.
 
+## 2026-12-04 — 004 Required email and registration verification
+
+- Agents used: Spec Writer, Planner, Builder, Reviewer, Privacy & Security Checker
+- Commands run by agents: npm run build, npm test, npm run scan (verified in local cmd: 0 test failures, 0 scan findings)
+- Personal data touched: adds required email address, verification state, and single-use expiring confirmation token (24h pending expiry; 30-day confirmed retention; recorded in docs/data-inventory.md; excluded from logs, URLs, and errors)
+- Approved by: Michael Bacus (Privacy Reviewer), Jiaan Ortilliano (Project Lead), Karl Saberona (Reviewer / merge)
+
 ## 2026-12-04 — 003 Light and dark color themes
 
 - Agents used: Spec Writer, Planner, Builder, Reviewer, Privacy & Security Checker
