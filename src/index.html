@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Registration App — Register</title>
+</head>
+<body>
+  <h1>Register for an event</h1>
+  <form id="register">
+    <label>Full name <input name="name" required></label>
+    <label>Mobile number <input name="mobile" required></label>
+    <label>Event
+      <select name="event">
+        <option value="evt-1">Workshop A (Demo)</option>
+        <option value="evt-2">Workshop B (Demo)</option>
+      </select>
+    </label>
+    <button>Register</button>
+  </form>
+  <p id="message" role="status"></p>
+
+  <h2>Seats taken</h2>
+  <ul id="seats"></ul>
+  <script type="module" src="./app.js"></script>
+</body>
+</html>

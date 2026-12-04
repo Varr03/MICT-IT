@@ -1,0 +1,10 @@
+# SAMPLE for training only, not official MICT policy.
+# Who must approve changes to each path. GitHub blocks the merge until they approve.
+# After you copy this template, replace the placeholders with real GitHub usernames
+# and remove the leading "#".
+#
+# *                      @your-github-username
+# docs/constitution.md   @project-lead-username
+# docs/data-inventory.md @privacy-reviewer-username
+# .github/               @project-lead-username
+# package.json           @project-lead-username
